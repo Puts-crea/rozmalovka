@@ -164,7 +164,7 @@ body.touring #next,body.touring #menu2{display:none!important}
 <div id="modal"><div><span id="mtxt"></span><div class="row"><button id="mno">Ні</button><button id="myes" style="background:#e0457f;color:#fff">Так</button></div></div></div>
 <script>
 const DEV=false; // 🧪 кнопка «До 99%» — для тестів; на релізі false
-const VER='v1.24';
+const VER='v1.25';
 const LS=(()=>{try{localStorage.setItem('_t','1');localStorage.removeItem('_t');return localStorage}catch(e){const m={};return{getItem:k=>m[k]??null,setItem:(k,v)=>{m[k]=v},removeItem:k=>{delete m[k]}}}})();
 let SAVE={};try{SAVE=JSON.parse(LS.getItem('rz1')||'{}')}catch(e){}
 let ORDER=[];try{ORDER=JSON.parse(LS.getItem('rzo')||'[]')}catch(e){}
@@ -177,7 +177,8 @@ function askYes(txt,cb){$('mtxt').textContent=txt;$('modal').classList.add('on')
 // ---------- menu ----------
 const st$=id=>SAVE[id]||{};
 const isFin=id=>!!st$(id).fin, isProg=id=>!!(st$(id).done&&st$(id).done.length)&&!isFin(id);
-function total(id){const l=LIST.find(x=>x.id==id);return l?l.n:1}
+function lver(id){const sv=SAVE[id];if(sv&&sv.done&&sv.done.length)return sv.v||'';const l=LIST.find(x=>x.id==id);return l&&l.s?'s':''}
+function total(id){const l=LIST.find(x=>x.id==id);return l?(lver(id)=='s'&&l.s?l.s:l.n):1}
 function card(id,mode){const c=document.createElement('div');c.className=mode=='done'?'hang':'card spoil';
  const pc=Math.round(100*((st$(id).done||[]).length)/total(id));
  let h=`<div class="th"><img class="bg" loading="lazy" src="thumbs/${id}.jpg" alt="">`;
@@ -269,30 +270,30 @@ function seasonStart(){cancelAnimationFrame(fxRAF);const m=md(nowD()),s=(THEME.s
    sx.restore()}}else sx.clearRect(0,0,sc2.width,sc2.height);fxRAF=requestAnimationFrame(loop)};fxRAF=requestAnimationFrame(loop)}
 // ---------- game ----------
 const NS="http://www.w3.org/2000/svg",s=$('s'),bar=$('bar'),stg=$('stage'),fx=$('fx'),game=$('game');const st=stg;
-let D=null,LID='',cur=0,done=new Set(),els=[],finished=false,orig=null,gt=null,hintI=-1;
+let D=null,LV='',LID='',cur=0,done=new Set(),els=[],finished=false,orig=null,gt=null,hintI=-1;
 const col=k=>`rgb(${D.pal[k].join(',')})`;
 function mk(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);(p||s).appendChild(e);return e}
 async function openLevel(id){
- try{const [r]=await Promise.all([fetch(`levels/${id}.json`)]);D=await r.json()}catch(e){alert('Не вдалося завантажити картинку');return}
+ try{LV=lver(id);const [r]=await Promise.all([fetch(`levels/${id}${LV}.json`)]);D=await r.json()}catch(e){alert('Не вдалося завантажити картинку');return}
  LID=id;show('game');game.classList.remove('win');finished=false;hideCoach();parts=[];ctx.clearRect(0,0,fx.width,fx.height);
  $('cong').classList.remove('on');$('next').style.display='none';$('menu2').style.display='none';$('fact').style.display='none';
  s.innerHTML='';bar.innerHTML='';els=[];done=new Set();sc=1;tx=ty=0;s.style.transform='none';s.style.visibility='visible';
  s.setAttribute('viewBox',`0 0 ${D.w} ${D.h}`);
  const g=mk('g',{});D.regs.forEach((r,i)=>{const p=mk('path',{d:r[4],class:'r'},g);p.dataset.i=i;els.push(p)});
- gt=mk('g',{});D.regs.forEach((r,i)=>{if(r[3]<6)return;const t=mk('text',{x:r[1],y:r[2],'text-anchor':'middle','dominant-baseline':'central',class:'num','font-size':Math.max(11,Math.min(40,r[3]*1.05)),id:'t'+i},gt);t.textContent=r[0]+1});
+ gt=mk('g',{});D.regs.forEach((r,i)=>{if(r[3]<6)return;const t=mk('text',{x:r[1],y:r[2],'text-anchor':'middle','dominant-baseline':'central',class:'num','font-size':(LV=='s'?Math.max(22,Math.min(64,r[3]*1.5)):Math.max(15,Math.min(52,r[3]*1.3))),id:'t'+i},gt);t.textContent=r[0]+1});
  orig=mk('image',{href:`levels/${id}.jpg`,x:0,y:0,width:D.w,height:D.h,preserveAspectRatio:'none'});orig.style.opacity=0;orig.style.pointerEvents='none';
  D.pal.forEach((c,k)=>{const b=document.createElement('div');b.className='sw';b.id='sw'+k;b.style.background=col(k);b.textContent=k+1;b.style.color=(c[0]*.3+c[1]*.6+c[2]*.1)>150?'#222':'#fff';b.onclick=()=>{cur=k;upd();tev('sw')};bar.appendChild(b)});
  $('test').style.display=DEV?'':'none';
  const sv=SAVE[id];cur=0;if(sv&&sv.done){sv.done.forEach(i=>paint(i));cur=sv.cur||0}
- if(!D.regs.some((r,k)=>r[0]==cur&&!done.has(k)))nextColor();
+ if(!done.size&&!D.regs.some((r,k)=>r[0]==cur&&!done.has(k)))nextColor();
  upd();resize();
 }
 function paint(i){done.add(i);const e=els[i],c=col(D.regs[i][0]);e.style.fill=c;e.style.stroke=c;e.classList.remove('hl');e.classList.add('f');const t=$('t'+i);if(t)t.remove()}
-function save(fin){SAVE[LID]={done:[...done],cur,ts:Date.now(),fin:fin?Date.now():0};persist()}
+function save(fin){SAVE[LID]={v:LV,done:[...done],cur,ts:Date.now(),fin:fin?Date.now():0};persist()}
 function snap(){if(!D||!done.size||finished)return;try{const c=document.createElement('canvas');c.width=240;c.height=300;const x=c.getContext('2d');x.scale(240/D.w,300/D.h);done.forEach(i=>{x.fillStyle=col(D.regs[i][0]);x.fill(new Path2D(D.regs[i][4]))});LS.setItem('rzp_'+LID,c.toDataURL('image/png'))}catch(e){}}
-function upd(){D.pal.forEach((_,k)=>{const b=$('sw'+k);b.classList.toggle('on',k==cur);b.style.opacity=D.regs.some((r,i)=>r[0]==k&&!done.has(i))?1:.25});
+function upd(){D.pal.forEach((_,k)=>{const b=$('sw'+k);b.classList.toggle('on',k==cur);const rem=D.regs.some((r,i)=>r[0]==k&&!done.has(i));b.style.opacity=rem?1:.45;b.textContent=rem?k+1:'✓'});
  els.forEach((e,i)=>e.classList.toggle('hl',!done.has(i)&&D.regs[i][0]==cur));$('pc').textContent=done.size+'/'+D.regs.length}
-function fill(i){if(i==hintI){tev('hintfill');hideCoach()}paint(i);upd();if(done.size==D.regs.length){finish()}else{play('tap');if(!D.regs.some((r,k)=>r[0]==cur&&!done.has(k))){play('color');nextColor()}save(false)}}
+function fill(i){if(i==hintI){tev('hintfill');hideCoach()}paint(i);upd();if(done.size==D.regs.length){finish()}else{play('tap');if(!D.regs.some((r,k)=>r[0]==cur&&!done.has(k)))play('color');save(false)}}
 function nextColor(){const n=D.pal.length;for(let d=1;d<=n;d++){const k=(cur+d)%n;if(D.regs.some((r,j)=>r[0]==k&&!done.has(j))){cur=k;upd();const b=$('sw'+k);if(b&&b.scrollIntoView)b.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});return true}}return false}
 s.addEventListener('click',e=>{if(finished)return;let q=e.target.dataset&&e.target.dataset.i;
  if(hintI>=0&&!done.has(hintI)&&D.regs[hintI][0]==cur&&(q==null||done.has(+q)||D.regs[+q][0]!=cur)){const L=layout(),r=st.getBoundingClientRect();if(Math.hypot(e.clientX-r.left-L.cx,e.clientY-r.top-L.cy)<=L.D2/2+10){fill(hintI);return}}
